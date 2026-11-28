@@ -73,7 +73,7 @@
   }
 }
 
-@include respond('tablet') {
+@include respond('desktop') {
   .nav-links {
     display: none;
     position: fixed;

@@ -14,6 +14,8 @@ export interface AppConfig {
   apiBaseUrl: string;
   auth: AuthConfig;
   useMocks?: boolean;
+  kafkaDemo?: boolean;
+  mensajeria?: 'local' | 'gateway';
 }
 
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');
@@ -37,10 +39,16 @@ export async function loadAppConfig(): Promise<AppConfig> {
       return DEFAULT_APP_CONFIG;
     }
     const remote = (await response.json()) as Partial<AppConfig>;
+    const apiBaseUrl = (remote.apiBaseUrl || DEFAULT_APP_CONFIG.apiBaseUrl).replace(/\/+$/, '');
+    const auth = { ...DEFAULT_APP_CONFIG.auth, ...(remote.auth ?? {}) };
+    const local = !environment.production && (remote.mensajeria === 'local' || remote.kafkaDemo === true);
+    const gateway = remote.mensajeria === 'gateway' && apiBaseUrl.startsWith('https://') &&
+      !!auth.clientId && !!auth.tenantId && !!auth.apiScope;
     return {
-      apiBaseUrl: (remote.apiBaseUrl || DEFAULT_APP_CONFIG.apiBaseUrl).replace(/\/+$/, ''),
-      auth: { ...DEFAULT_APP_CONFIG.auth, ...(remote.auth ?? {}) },
+      apiBaseUrl,
+      auth,
       useMocks: remote.useMocks ?? DEFAULT_APP_CONFIG.useMocks,
+      mensajeria: gateway ? 'gateway' : local ? 'local' : undefined,
     };
   } catch {
     return DEFAULT_APP_CONFIG;

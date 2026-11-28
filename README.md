@@ -35,6 +35,7 @@ La configuración de ambiente se carga en **runtime** desde [`public/config.json
   está registrado como redirect URI). Son identificadores públicos, no secretos.
 - `auth.apiScope`: scope delegado solicitado. Con `.../skilllink.read` se puede provocar el **403** por scope.
 - `useMocks: true` (opcional) usa datos en memoria sin backend.
+- `mensajeria: "local"` habilita los paneles con el proxy de desarrollo. `mensajeria: "gateway"` usa la URL HTTPS de la API y el token de Microsoft Entra ID.
 
 ## Rutas
 
@@ -44,6 +45,18 @@ La configuración de ambiente se carga en **runtime** desde [`public/config.json
 | `/publicar-servicio` | guard + scope `skilllink.write` | modificación protegida (201 / 401 / 403) |
 | `/mi-perfil` | guard + autenticado | lectura protegida con datos de contacto |
 | `/seguridad` | público | matriz 200 / 401 / 403 contra la API real y claims del Access Token |
+| `/microservicios` | desarrollo local o sesión con rol `ADMIN` en AWS | nodos RabbitMQ, colas, exchanges, publicaciones de prueba y auditoría DLQ |
+| `/kafka` | desarrollo local o sesión con rol `ADMIN` en AWS | brokers, tópicos, producción y consumo de eventos, lag y auditoría DLT |
+
+## Paneles de mensajería
+
+Desde `ProyectoSkillLinkBackend`, ejecuta `docker compose up --build -d`. Luego ejecuta `npm start`
+desde `SkillLinkFrontend` y abre **Microservicios** en `http://localhost:4200/microservicios`. El panel
+permite pasar de RabbitMQ a Kafka.
+
+El proxy de desarrollo en `src/kafka-proxy.conf.json` conecta Core (8080), Notification Service (8081),
+RabbitMQ Admin (8082) y Kafka Admin (8083). En AWS, ambos paneles se conectan al mismo API Gateway mediante
+el [Compose de mensajería](../ProyectoSkillLinkBackend/deploy/aws/README.md).
 
 ## Estructura relevante
 

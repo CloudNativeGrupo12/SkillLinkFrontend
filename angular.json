@@ -93,7 +93,8 @@
               "buildTarget": "skilllink:build:production"
             },
             "development": {
-              "buildTarget": "skilllink:build:development"
+              "buildTarget": "skilllink:build:development",
+              "proxyConfig": "src/kafka-proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

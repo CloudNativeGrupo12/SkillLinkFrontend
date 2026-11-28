@@ -1,0 +1,123 @@
+<div class="admin-topics">
+  <h3>Administración de tópicos</h3>
+  <p>
+    La edición y el borrado están disponibles para los tópicos de prueba. Los tópicos internos, de
+    negocio y DLT se conservan.
+  </p>
+
+  <form class="fields" (ngSubmit)="crear()">
+    <label>
+      Nombre del tópico nuevo
+      <input
+        name="nombre"
+        maxlength="249"
+        required
+        [(ngModel)]="nombreNuevo"
+        placeholder="skilllink.demo"
+      />
+    </label>
+    <label>
+      Particiones
+      <input
+        name="particiones"
+        type="number"
+        min="1"
+        step="1"
+        required
+        [(ngModel)]="particionesNuevas"
+      />
+    </label>
+    <label>
+      Réplicas
+      <input name="replicas" type="number" min="1" step="1" required [(ngModel)]="replicasNuevas" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-sm" [disabled]="ejecutando()">
+      Crear tópico
+    </button>
+  </form>
+
+  @if (administrables().length) {
+    <label>
+      Tópico para editar o eliminar
+      <select
+        [ngModel]="seleccion()"
+        (ngModelChange)="seleccionar($event)"
+        [disabled]="ejecutando()"
+      >
+        <option value="">Selecciona un tópico</option>
+        @for (item of administrables(); track item.nombre) {
+          <option [value]="item.nombre">{{ item.nombre }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  @if (cargandoDetalle()) {
+    <p role="status">Consultando la configuración del tópico…</p>
+  }
+  @if (detalle(); as topic) {
+    <form class="fields" (ngSubmit)="guardar()">
+      <label>
+        Particiones
+        <input
+          name="particiones"
+          type="number"
+          [min]="topic.particiones"
+          step="1"
+          required
+          [(ngModel)]="particionesEdicion"
+        />
+      </label>
+      <label>
+        Réplicas
+        <input
+          name="replicas"
+          type="number"
+          min="1"
+          step="1"
+          required
+          [(ngModel)]="replicasEdicion"
+        />
+      </label>
+      <label>
+        Retención en ms · −1 indefinida
+        <input name="retencion" type="number" min="-1" step="1" [(ngModel)]="retencionMs" />
+      </label>
+      <label>
+        Política de limpieza
+        <select name="politica" [(ngModel)]="politicaLimpieza">
+          <option value="">Sin cambios</option>
+          <option value="delete">delete</option>
+          <option value="compact">compact</option>
+          <option value="compact,delete">compact,delete</option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm" [disabled]="ejecutando()">
+        Guardar cambios
+      </button>
+    </form>
+
+    <form class="fields remove-topic" (ngSubmit)="eliminar()">
+      <label>
+        Escribe <code>{{ topic.nombre }}</code> para confirmar el borrado
+        <input name="confirmacion" [(ngModel)]="confirmacion" autocomplete="off" />
+      </label>
+      <button
+        type="submit"
+        class="btn btn-outline btn-sm"
+        [disabled]="ejecutando() || confirmacion !== topic.nombre"
+      >
+        Eliminar tópico
+      </button>
+    </form>
+  }
+  @if (ejecutando()) {
+    <p role="status">Aplicando la operación en Kafka…</p>
+  }
+  @if (mensaje()) {
+    <p class="success" role="status">{{ mensaje() }}</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</div>

@@ -1,0 +1,329 @@
+<section class="kafka-workspace container" aria-labelledby="kafka-heading">
+  <header class="section-head">
+    <div>
+      <h1 id="kafka-heading">Kafka en SkillLink</h1>
+      <p>Publica eventos y sigue su procesamiento en SkillLink.</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-outline btn-sm"
+      (click)="actualizar()"
+      [disabled]="cargando()"
+    >
+      Actualizar datos
+    </button>
+  </header>
+
+  <nav class="actions" aria-label="Mensajería">
+    <a class="btn btn-outline btn-sm" routerLink="/microservicios">RabbitMQ</a>
+  </nav>
+
+  <section class="surface" aria-labelledby="producir-heading">
+    <h2 id="producir-heading">Publicar eventos de prueba</h2>
+    <p>Usa los identificadores de demostración para ver cambios en el ranking y la auditoría.</p>
+    <div class="fields">
+      <label>
+        ID del trabajador
+        <input type="number" min="1" step="1" [(ngModel)]="trabajadorId" />
+      </label>
+      <label>
+        ID de la publicación
+        <input type="number" min="1" step="1" [(ngModel)]="publicacionId" />
+      </label>
+    </div>
+    <div class="actions">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="publicar('trabajador')"
+        [disabled]="publicando() || !idValido(trabajadorId)"
+      >
+        Publicar certificación
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="publicar('interaccion')"
+        [disabled]="publicando() || !idValido(trabajadorId) || !idValido(publicacionId)"
+      >
+        Publicar interacción
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="publicar('dlt')"
+        [disabled]="publicando() || !idValido(trabajadorId)"
+      >
+        Simular fallo para DLT
+      </button>
+    </div>
+    @if (publicando()) {
+      <p role="status">Publicando en Kafka…</p>
+    }
+    @if (errorPublicacion()) {
+      <p class="error" role="alert">{{ errorPublicacion() }}</p>
+    }
+    @if (publicacion(); as evento) {
+      <div class="event-result" role="status">
+        <strong>
+          @if (evento.partition !== undefined && evento.offset !== undefined) {
+            Evento confirmado por Kafka
+          } @else {
+            Solicitud de publicación recibida
+          }
+        </strong>
+        <dl>
+          <dt>Tópico</dt>
+          <dd>
+            <code>{{ evento.topic }}</code>
+          </dd>
+          <dt>Clave</dt>
+          <dd>{{ evento.key }}</dd>
+          @if (evento.partition !== undefined) {
+            <dt>Partición</dt>
+            <dd>{{ evento.partition }}</dd>
+          }
+          @if (evento.offset !== undefined) {
+            <dt>Offset</dt>
+            <dd>{{ evento.offset }}</dd>
+          }
+          <dt>ID del evento</dt>
+          <dd>
+            <code>{{ evento.eventId }}</code>
+          </dd>
+        </dl>
+        @if (evento.forzarError) {
+          <p>Busca el ID en la auditoría DLT después de los reintentos.</p>
+        } @else {
+          <p>El consumidor actualizará el ranking después de procesar el evento.</p>
+        }
+      </div>
+    }
+  </section>
+
+  @if (consulta(); as panel) {
+    <div class="overview">
+      <section class="surface" aria-labelledby="topologia-heading">
+        <h2 id="topologia-heading">Topología declarada en Core</h2>
+        @if (panel.estado.error; as error) {
+          <p class="error">Core Service · {{ error }}</p>
+        } @else if (panel.estado.data; as estado) {
+          <p>
+            {{ estado.particiones_por_topico }} particiones por tópico · factor de réplica
+            {{ estado.factor_replicacion }}
+          </p>
+          <ul class="topics">
+            @for (topico of estado.topicos_negocio; track topico) {
+              <li>
+                <code>{{ topico }}</code
+                ><span>{{ estado.retencion_dias[topico] }} días de retención</span>
+              </li>
+            }
+            @for (topico of estado.dead_letter_topics; track topico) {
+              <li>
+                <code>{{ topico }}</code
+                ><span>Dead Letter Topic</span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+      <section class="surface" aria-labelledby="metricas-heading">
+        <h2 id="metricas-heading">Procesamiento</h2>
+        @if (panel.metricas.error; as error) {
+          <p class="error">Notification Service · {{ error }}</p>
+        } @else if (panel.metricas.data; as metricas) {
+          <dl class="metrics">
+            <div>
+              <dt>Eventos de trabajador</dt>
+              <dd>{{ metricas.totalEventosTrabajadorProcesados }}</dd>
+            </div>
+            <div>
+              <dt>Interacciones</dt>
+              <dd>{{ metricas.totalInteraccionesProcesadas }}</dd>
+            </div>
+            <div>
+              <dt>Trabajadores en ranking</dt>
+              <dd>{{ metricas.totalTrabajadoresRankeados }}</dd>
+            </div>
+          </dl>
+        }
+      </section>
+    </div>
+
+    <section class="surface" aria-labelledby="ranking-heading">
+      <h2 id="ranking-heading">Ranking de trabajadores</h2>
+      @if (panel.ranking.error; as error) {
+        <p class="error">Notification Service · {{ error }}</p>
+      } @else if (panel.ranking.data; as filas) {
+        @if (filas.length) {
+          <div class="scroll-table" tabindex="0" role="region" aria-label="Ranking de trabajadores">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Trabajador</th>
+                  <th scope="col">Puntaje</th>
+                  <th scope="col">Distinción</th>
+                  <th scope="col">Interacciones</th>
+                  <th scope="col">Última acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (fila of filas; track fila.trabajadorId) {
+                  <tr>
+                    <td>{{ fila.trabajadorId }}</td>
+                    <td class="number">{{ fila.score }}</td>
+                    <td>{{ fila.badge }}</td>
+                    <td>{{ fila.totalInteracciones }}</td>
+                    <td>{{ fila.ultimaAccion }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p>Publica un evento de prueba para empezar a poblar el ranking.</p>
+        }
+      }
+    </section>
+
+    <section class="surface" aria-labelledby="lag-heading">
+      <h2 id="lag-heading">Grupos de consumo y lag</h2>
+      <p>
+        El lag mide los mensajes pendientes en cada partición, según los offsets del grupo y del
+        broker.
+      </p>
+      @if (panel.grupos.error; as error) {
+        <p class="error">Kafka Admin · {{ error }}</p>
+      } @else if (panel.grupos.data; as grupos) {
+        @if (grupos.length) {
+          <label>
+            Grupo de consumo
+            <select [ngModel]="grupo()" (ngModelChange)="elegirGrupo($event)">
+              @for (item of grupos; track item) {
+                <option [value]="item">{{ item }}</option>
+              }
+            </select>
+          </label>
+          @if (lag().error; as error) {
+            <p class="error">{{ error }}</p>
+          } @else if (lag().data; as filas) {
+            @if (filas.length) {
+              <p class="lag-total">
+                Lag total del grupo <strong>{{ totalLag() }}</strong>
+              </p>
+              <div class="scroll-table" tabindex="0" role="region" aria-label="Lag por partición">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Tópico</th>
+                      <th scope="col">Partición</th>
+                      <th scope="col">Offset confirmado</th>
+                      <th scope="col">Offset final</th>
+                      <th scope="col">Lag</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (fila of filas; track fila.topic + ':' + fila.partition) {
+                      <tr>
+                        <td>
+                          <code>{{ fila.topic }}</code>
+                        </td>
+                        <td>{{ fila.partition }}</td>
+                        <td>{{ fila.currentOffset }}</td>
+                        <td>{{ fila.logEndOffset }}</td>
+                        <td class="number">{{ fila.lag }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p>El grupo aún no tiene offsets confirmados.</p>
+            }
+          } @else {
+            <p>Consultando offsets…</p>
+          }
+        } @else {
+          <p>No hay grupos registrados. Comprueba que Notification Service esté activo.</p>
+        }
+      }
+    </section>
+
+    <section class="surface" aria-labelledby="dlt-heading">
+      <h2 id="dlt-heading">Auditoría de mensajes fallidos</h2>
+      @if (panel.auditoria.error; as error) {
+        <p class="error">Notification Service · {{ error }}</p>
+      } @else {
+        @for (item of auditoria(); track $index) {
+          <details>
+            <summary>
+              <code>{{ item.colaOrigen }}</code> · {{ item.fecha }}
+            </summary>
+            <p>{{ item.razon }}</p>
+            <h3>Metadatos</h3>
+            <pre>{{ item.detalles | json }}</pre>
+            <h3>Contenido del evento</h3>
+            <pre>{{ item.payload }}</pre>
+          </details>
+        } @empty {
+          <p>La auditoría de Kafka aún no registra mensajes en un DLT.</p>
+        }
+      }
+    </section>
+
+    <section class="surface" aria-labelledby="brokers-kafka-heading">
+      <h2 id="brokers-kafka-heading">Brokers del clúster</h2>
+      @if (panel.brokers.error) {
+        <p class="error">Kafka Admin · {{ panel.brokers.error }}</p>
+      } @else {
+        <ul class="topics">
+          @for (broker of panel.brokers.data ?? []; track broker.id) {
+            <li><strong>Broker {{ broker.id }}</strong><code>{{ broker.host }}:{{ broker.port }}</code></li>
+          } @empty {
+            <li>Kafka Admin no devolvió brokers.</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="surface" aria-labelledby="cluster-heading">
+      <h2 id="cluster-heading">Tópicos del clúster</h2>
+      @if (panel.topicos.error; as error) {
+        <p class="error">Kafka Admin · {{ error }}</p>
+      } @else if (panel.topicos.data; as topicos) {
+        @if (topicos.length) {
+          <div class="scroll-table" tabindex="0" role="region" aria-label="Distribución de tópicos">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Tópico</th>
+                  <th scope="col">Particiones</th>
+                  <th scope="col">Réplicas</th>
+                  <th scope="col">Identificadores de partición</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (topico of topicos; track topico.nombre) {
+                  <tr>
+                    <td>
+                      <code>{{ topico.nombre }}</code>
+                    </td>
+                    <td>{{ topico.particiones }}</td>
+                    <td>{{ topico.factorReplicacion }}</td>
+                    <td>{{ topico.particionIds.join(', ') }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p>El clúster aún no devuelve tópicos.</p>
+        }
+        <sl-kafka-topics [topicos]="topicos" (topicosCambiaron)="actualizar()" />
+      }
+    </section>
+  } @else {
+    <p role="status">Consultando la topología y los consumidores…</p>
+  }
+</section>

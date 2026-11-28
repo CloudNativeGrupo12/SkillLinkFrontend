@@ -1,0 +1,124 @@
+<section class="rabbit-workspace container" aria-labelledby="rabbitmq-heading">
+  <header class="section-head">
+    <div>
+      <h1 id="rabbitmq-heading">RabbitMQ en SkillLink</h1>
+      <p>Consulta los nodos, sigue las publicaciones y revisa su paso por las colas de mensajes fallidos.</p>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="actualizar()" [disabled]="cargando()">
+      Actualizar datos
+    </button>
+  </header>
+
+  <nav class="actions" aria-label="Mensajería">
+    <a class="btn btn-outline btn-sm" routerLink="/kafka">Kafka</a>
+  </nav>
+
+  <section class="surface" aria-labelledby="publicar-rabbit-heading">
+    <h2 id="publicar-rabbit-heading">Publicación de prueba</h2>
+    <div class="actions">
+      <button type="button" class="btn btn-primary btn-sm" (click)="publicar('normal')" [disabled]="publicando()">
+        Publicar evento
+      </button>
+      <button type="button" class="btn btn-outline btn-sm" (click)="publicar('dlq')" [disabled]="publicando()">
+        Enviar fallo controlado a DLQ
+      </button>
+    </div>
+    @if (publicando()) {
+      <p role="status">Enviando publicación…</p>
+    }
+    @if (confirmacion()) {
+      <p role="status" class="event-result">{{ confirmacion() }}</p>
+    }
+    @if (errorPublicacion()) {
+      <p role="alert" class="error">{{ errorPublicacion() }}</p>
+    }
+  </section>
+
+  @if (datos(); as actual) {
+    <div class="overview">
+      <section class="surface" aria-labelledby="rabbitmq-nodos-heading">
+        <h2 id="rabbitmq-nodos-heading">Nodos del clúster</h2>
+        @if (actual.nodos.error) {
+          <p class="error">RabbitMQ Admin · {{ actual.nodos.error }}</p>
+        } @else {
+          <ul class="topics">
+            @for (nodo of actual.nodos.data ?? []; track nodo.name) {
+              <li><code>{{ nodo.name }}</code><span>{{ nodo.running ? 'Activo' : 'Fuera de línea' }}</span></li>
+            } @empty {
+              <li>RabbitMQ Management no devolvió nodos.</li>
+            }
+          </ul>
+        }
+      </section>
+      <section class="surface" aria-labelledby="rabbitmq-exchanges-heading">
+        <h2 id="rabbitmq-exchanges-heading">Exchanges de SkillLink</h2>
+        @if (actual.estado.error) {
+          <p class="error">Core Service · {{ actual.estado.error }}</p>
+        } @else if (actual.estado.data; as estado) {
+          <ul class="topics">
+            <li><code>{{ estado.exchange_principal }}</code><span>topic · {{ estado.colas_negocio.length }} colas de negocio</span></li>
+            <li><code>{{ estado.exchange_dlx }}</code><span>direct · {{ estado.dead_letter_queues.length }} colas DLQ</span></li>
+          </ul>
+        }
+      </section>
+    </div>
+
+    <section class="surface" aria-labelledby="rabbitmq-colas-heading">
+      <h2 id="rabbitmq-colas-heading">Colas y consumidores</h2>
+      @if (actual.colas.error) {
+        <p class="error">RabbitMQ Admin · {{ actual.colas.error }}</p>
+      } @else if (actual.colas.data?.length) {
+        <div class="scroll-table" role="region" aria-label="Colas de RabbitMQ" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Cola</th><th scope="col">Mensajes</th><th scope="col">Consumidores</th></tr></thead>
+            <tbody>
+              @for (cola of actual.colas.data ?? []; track cola.name) {
+                <tr>
+                  <td><code>{{ cola.name }}</code></td>
+                  <td>{{ cola.messageCount ?? '—' }}</td>
+                  <td>{{ cola.consumerCount ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>RabbitMQ Admin no devolvió colas.</p>
+      }
+    </section>
+
+    <div class="overview">
+      <section class="surface" aria-labelledby="rabbitmq-consumo-heading">
+        <h2 id="rabbitmq-consumo-heading">Eventos procesados</h2>
+        @if (actual.estadisticas.error) {
+          <p class="error">Notification Service · {{ actual.estadisticas.error }}</p>
+        } @else if (actual.estadisticas.data; as estadisticas) {
+          <dl class="metrics">
+            <div><dt>Publicaciones</dt><dd>{{ estadisticas.totalPublicacionesProcesadas }}</dd></div>
+            <div><dt>Suscripciones</dt><dd>{{ estadisticas.totalSuscripcionesProcesadas }}</dd></div>
+            <div><dt>Usuarios</dt><dd>{{ estadisticas.totalUsuariosProcesados }}</dd></div>
+          </dl>
+        }
+      </section>
+      <section class="surface" aria-labelledby="rabbitmq-auditoria-heading">
+        <h2 id="rabbitmq-auditoria-heading">Auditoría DLQ</h2>
+        @if (actual.auditoria.error) {
+          <p class="error">Notification Service · {{ actual.auditoria.error }}</p>
+        } @else {
+          <ul class="topics">
+            @for (fallo of fallos(); track $index) {
+              <li>
+                <code>{{ fallo.detalles.colaDlq ?? fallo.colaOrigen }}</code>
+                <span>{{ fallo.razon }} · {{ fallo.fecha }}</span>
+              </li>
+            } @empty {
+              <li>La auditoría todavía no registra fallos de RabbitMQ.</li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  } @else {
+    <p role="status">Cargando datos de RabbitMQ…</p>
+  }
+</section>

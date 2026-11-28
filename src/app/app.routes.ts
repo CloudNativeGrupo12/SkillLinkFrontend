@@ -1,5 +1,11 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { APP_CONFIG } from './core/config/app-config';
+
+const mensajeriaDisponible = () => !!inject(APP_CONFIG).mensajeria;
+const mensajeriaGuard: CanActivateFn = (route, state) =>
+  inject(APP_CONFIG).mensajeria === 'gateway' ? authGuard(route, state) : true;
 
 export const routes: Routes = [
   {
@@ -31,6 +37,20 @@ export const routes: Routes = [
     // Evidencia de seguridad 200 / 401 / 403 (accesible sin sesion para provocar el 401)
     path: 'seguridad',
     loadChildren: () => import('./features/seguridad/seguridad.routes').then((m) => m.seguridadRoutes),
+  },
+  {
+    path: 'microservicios',
+    canMatch: [mensajeriaDisponible],
+    canActivate: [mensajeriaGuard],
+    loadComponent: () =>
+      import('./features/rabbitmq/rabbitmq-page.component').then((m) => m.RabbitmqPageComponent),
+  },
+  {
+    path: 'kafka',
+    canMatch: [mensajeriaDisponible],
+    canActivate: [mensajeriaGuard],
+    loadComponent: () =>
+      import('./features/kafka/kafka-page.component').then((m) => m.KafkaPageComponent),
   },
   { path: '**', redirectTo: '' },
 ];

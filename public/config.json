@@ -1,5 +1,6 @@
 {
   "apiBaseUrl": "http://localhost:8080",
+  "mensajeria": "local",
   "auth": {
     "clientId": "f459e214-84c8-4ada-bfa0-3855d6ddda74",
     "tenantId": "72fd0b5a-8a6a-4cff-89f6-bde961f7e250",
