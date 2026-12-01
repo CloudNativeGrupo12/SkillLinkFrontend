@@ -25,7 +25,12 @@ export class AppHeaderComponent {
     { label: 'Publicar Servicio', path: '/publicar-servicio' },
     { label: 'Mi Perfil', path: '/mi-perfil' },
     { label: 'Seguridad', path: '/seguridad' },
-    ...(this.mensajeria ? [{ label: 'Microservicios', path: '/microservicios' }] : []),
+    ...(this.mensajeria
+      ? [
+          { label: 'RabbitMQ', path: '/microservicios' },
+          { label: 'Kafka', path: '/kafka' },
+        ]
+      : []),
   ];
 
   protected readonly menuOpen = signal(false);
